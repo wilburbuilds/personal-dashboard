@@ -12,6 +12,7 @@ const md = `# x
 |---|---|---|---|
 | Actual Budget | Budgeting app | https://h:5443 (tailnet) | Restarts at login |
 | Buzz Concierge | Headless Buzz agent — **paused 2026-09-24** | wss://h | Stopped; see below to resume |
+| Ollama | Local LLM server — **retired 2026-10-15** | — | Stopped |
 | backup-pi | Raspberry Pi — **offline since ~2026-10-11** | Tailscale \`backup.example:8000\` | systemd on the Pi |
 
 ## Next`;
