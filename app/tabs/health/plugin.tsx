@@ -4,7 +4,8 @@ import { join, normalize } from 'node:path';
 import type { TabPlugin } from '../types';
 import { ok } from '../types';
 import { homeConfig, personalVaultId } from '@/lib/home-config.mjs';
-import { buildOverview, readFitbitBundles, type Overview } from '@/lib/health-data.mjs';
+import { buildOverview, pacificDay, readFitbitBundles, type Overview } from '@/lib/health-data.mjs';
+import { cachedSwr } from '@/lib/cache.mjs';
 import { readWorkouts, type Workouts } from '@/lib/workouts.mjs';
 import { readDayNote, type DayNote } from '@/lib/workout-note.mjs';
 import { resolveRefs } from '@/lib/md/resolve.mjs';
@@ -36,8 +37,11 @@ async function load(params: URLSearchParams): Promise<HealthData> {
     const body = await readFile(join(cfg.vault, 'fitness', rel), 'utf8').catch(() => null);
     return { ...base, note: body === null ? null : { path: `fitness/${rel}`, body, refs: resolveRefs(body, personalVaultId()), vault: personalVaultId() } };
   }
-  const bundles = await readFitbitBundles(cfg.vault, now, cfg.trendDays).catch(() => ({}));
-  const overview = buildOverview(bundles, now, cfg.trendDays);
+  const overviewKey = `health:overview:${cfg.vault}:${pacificDay(now)}:${cfg.trendDays}`;
+  const overview = await cachedSwr(overviewKey, { ttlMs: 60_000, staleMs: 10 * 60_000 }, async () => {
+    const bundles = await readFitbitBundles(cfg.vault, now, cfg.trendDays).catch(() => ({}));
+    return buildOverview(bundles, now, cfg.trendDays);
+  });
   if (view === 'overview') return { ...base, overview };
   const w = await readWorkouts(cfg.vault, now, { logStatus: cfg.logStatus, staleLogDays: cfg.staleLogDays });
   const text = w.log.map((r) => `${r.results}\n${r.notes}`).join('\n');

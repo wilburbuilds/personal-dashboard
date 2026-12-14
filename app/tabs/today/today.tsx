@@ -23,13 +23,14 @@ const NAMES: Partial<Record<(typeof keys)[number], string>> = { discord: 'Discor
 
 export default function TodayV2({ data: tabData }: { data?: Partial<TodayData>; fetchedAt?: Date }) {
   const cfg = { ...DEF, ...tabData };
-  const [data, setData] = useState<Snapshot>(emptySnapshot);
-  const [prefs, setPrefs] = useState<Preferences>(defaultPreferences);
-  const [tonight, setTonight] = useState<Tonight | null>(null);
-  const [trends, setTrends] = useState<XTrends | null>(null);
+  const init = tabData?.initial ?? null;
+  const [data, setData] = useState<Snapshot>(() => init?.snapshot ?? emptySnapshot());
+  const [prefs, setPrefs] = useState<Preferences>(() => init?.preferences ?? defaultPreferences);
+  const [tonight, setTonight] = useState<Tonight | null>(() => init?.tonight ?? null);
+  const [trends, setTrends] = useState<XTrends | null>(() => init?.xTrends ?? null);
   const [wxOpen, setWxOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(() => !!init);
+  const [, setLoading] = useState(() => !init);
   const [error, setError] = useState('');
   const [locationNote, setLocationNote] = useState('');
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);

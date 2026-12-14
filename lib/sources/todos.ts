@@ -41,7 +41,7 @@ const PRI: Record<string, number> = { high: 3, medium: 2, low: 1, none: 0 };
  * process running the dashboard. If direct access is refused, retry through osascript, which
  * carries its own Reminders permission.
  */
-const ACCESS_NOTE = 'Reminders access is off for the dashboard service. On the Mac mini, allow its node binary under System Settings › Privacy & Security › Reminders, then restart the service.';
+const ACCESS_NOTE = 'Reminders access is off for the dashboard service. On the Mac Studio, allow its node binary under System Settings › Privacy & Security › Reminders, then restart the service.';
 /** Reminders reads can hang for a long time when macOS is holding an unseen permission prompt, so
  * keep the last good answer for a minute and back off for 10 minutes after a failure. */
 let remCache: { at: number; out: string } | null = null;
@@ -88,13 +88,18 @@ export async function readReminders(now = new Date(), exclude: string[] = []): P
   return { status: 'ready', note: 'Apple Reminders, read-only', groups: [...groups.values()].map(sortGroup).sort((a, b) => a.title.localeCompare(b.title)) };
 }
 
+let vikunjaDownAt = 0;
 /** Open Vikunja tasks (GET only), grouped by project. */
-export async function readVikunjaTodos(now = new Date(), signal: AbortSignal = AbortSignal.timeout(10000)): Promise<TodoSource> {
+export async function readVikunjaTodos(now = new Date(), signal: AbortSignal = AbortSignal.timeout(2000)): Promise<TodoSource> {
+  if (vikunjaDownAt && Date.now() - vikunjaDownAt < 30_000) {
+    return { status: 'error', note: 'Vikunja is offline.', groups: [] };
+  }
   try {
     const [tasks, projects] = await Promise.all([
       vget('/tasks?filter=done%3Dfalse&per_page=200', z.array(vtask.extend({ project_id: z.number().optional() })), signal),
       vget('/projects', z.array(vproject), signal),
     ]);
+    vikunjaDownAt = 0;
     const names = new Map(projects.map((p) => [p.id, p.title]));
     const groups = new Map<number, TodoGroup>();
     for (const t of tasks) {
@@ -107,6 +112,7 @@ export async function readVikunjaTodos(now = new Date(), signal: AbortSignal = A
     }
     return { status: 'ready', note: 'Vikunja, read-only', groups: [...groups.values()].map(sortGroup).sort((a, b) => a.title.localeCompare(b.title)) };
   } catch (e) {
+    vikunjaDownAt = Date.now();
     const msg = e instanceof Error ? e.message : '';
     return /token missing/i.test(msg) ? { status: 'unconnected', note: 'Vikunja is not connected.', groups: [] } : { status: 'error', note: 'Vikunja could not be reached.', groups: [] };
   }

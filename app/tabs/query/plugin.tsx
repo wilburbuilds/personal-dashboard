@@ -13,8 +13,15 @@ const query: TabPlugin<QueryData> = {
   async load({ params }) {
     const t0 = performance.now();
     const index = vaultIndex();
-    index.refresh();
-    const counts = index.count();
+    let counts = index.count();
+    const hasDocs = Object.values(counts).some((n) => Number(n) > 0);
+    if (!hasDocs) {
+      index.refresh();
+      counts = index.count();
+    } else {
+      // Refresh in background so /t/query renders in <1ms instead of blocking on statSync across vaults.
+      setImmediate(() => { try { index.refresh(); } catch {} });
+    }
     return ok({
       vaults: homeConfig.query.vaults.filter((v) => getSettings().query.scope.includes(v.id)).map((v) => ({ id: v.id, label: v.label, docs: counts[v.id] ?? 0 })),
       md: homeConfig.markdown,

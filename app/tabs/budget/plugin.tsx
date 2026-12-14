@@ -1,11 +1,11 @@
 import { Wallet } from 'lucide-react';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { TabPlugin } from '../types';
 import { ok, fail } from '../types';
 import { homeConfig } from '@/lib/home-config.mjs';
-import { buildBudgetView } from '@/lib/budget/model.mjs';
+import { buildBudgetView, ptDate } from '@/lib/budget/model.mjs';
 import BudgetView from './view';
 
 const cacheSchema = z.object({
@@ -18,22 +18,39 @@ const statusSchema = z.object({ ok: z.boolean(), error: z.string().optional(), f
 
 export type BudgetData = ReturnType<typeof buildBudgetView> & { actualURL: string; syncError: string | null; staleCache: boolean };
 
+let memo: { key: string; data: BudgetData; fetchedAt: Date } | null = null;
+
 const budget: TabPlugin<BudgetData> = {
   id: 'budget', title: 'Budget', icon: Wallet, order: 4, status: 'live', refreshSeconds: 300,
   async load({ now }) {
-    let raw: string;
-    try { raw = await readFile(join(homeConfig.dataDir, 'budget.json'), 'utf8'); } catch {
+    const budgetFile = join(homeConfig.dataDir, 'budget.json');
+    const statusFile = join(homeConfig.dataDir, 'budget-sync-status.json');
+    const [bStat, sStat] = await Promise.all([stat(budgetFile).catch(() => null), stat(statusFile).catch(() => null)]);
+    if (!bStat) {
       return fail(new Error('No Budget snapshot yet. The sync job writes one within 30 minutes of install, or press Sync now.'));
     }
+    const cfgKey = `${homeConfig.budget.overThreshold}|${homeConfig.budget.billWindowDays}|${homeConfig.budget.fixedCategories.join(',')}`;
+    const key = `${bStat.mtimeMs}|${sStat?.mtimeMs ?? 0}|${ptDate(now)}|${cfgKey}`;
+    if (memo && memo.key === key) {
+      const staleCache = now.getTime() - memo.fetchedAt.getTime() > 2 * homeConfig.actual.syncEverySeconds * 1000;
+      return ok({ ...memo.data, staleCache }, memo.fetchedAt);
+    }
+
+    const [raw, statusRaw] = await Promise.all([readFile(budgetFile, 'utf8'), readFile(statusFile, 'utf8').catch(() => null)]);
     const cache = cacheSchema.parse(JSON.parse(raw));
     let syncError: string | null = null;
-    try {
-      const s = statusSchema.parse(JSON.parse(await readFile(join(homeConfig.dataDir, 'budget-sync-status.json'), 'utf8')));
-      if (!s.ok) syncError = s.error || 'Last sync failed';
-    } catch {}
+    if (statusRaw) {
+      try {
+        const s = statusSchema.parse(JSON.parse(statusRaw));
+        if (!s.ok) syncError = s.error || 'Last sync failed';
+      } catch {}
+    }
     const view = buildBudgetView(cache, now, { ...homeConfig.budget, actualURL: homeConfig.actual.publicURL });
-    const staleCache = now.getTime() - Date.parse(cache.fetchedAt) > 2 * homeConfig.actual.syncEverySeconds * 1000;
-    return ok({ ...view, actualURL: homeConfig.actual.publicURL, syncError, staleCache }, new Date(cache.fetchedAt));
+    const fetchedAt = new Date(cache.fetchedAt);
+    const staleCache = now.getTime() - fetchedAt.getTime() > 2 * homeConfig.actual.syncEverySeconds * 1000;
+    const data: BudgetData = { ...view, actualURL: homeConfig.actual.publicURL, syncError, staleCache };
+    memo = { key, data, fetchedAt };
+    return ok(data, fetchedAt);
   },
   View: BudgetView,
   settings: {

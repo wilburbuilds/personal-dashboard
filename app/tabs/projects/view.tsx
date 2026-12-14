@@ -23,7 +23,7 @@ export function ago(iso: string | null, now: number) {
 }
 const exact = (iso: string) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Los_Angeles' }).format(new Date(iso)) + ' PT';
 
-export default function ProjectsOverview({ data, fetchedAt }: { data: Overview & { todos?: Todos }; fetchedAt: Date }) {
+export default function ProjectsOverview({ data, fetchedAt }: { data: Overview & { todos?: Todos; offline?: string | null }; fetchedAt: Date }) {
   const router = useRouter();
   const sp = useSearchParams();
   const [q, setQ] = useState('');
@@ -54,22 +54,28 @@ export default function ProjectsOverview({ data, fetchedAt }: { data: Overview &
         <a className="hd-btn" href={data.publicURL} target="_blank" rel="noreferrer"><ExternalLink aria-hidden className="hd-i" />Vikunja</a>
       </header>
 
-      <div className="pv-tools">
-        <label className="pv-search"><Search aria-hidden /><span className="hd-sr">Search projects</span>
-          <input type="search" value={q} placeholder="Search projects" onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) router.push(`/t/projects/${shown[0].id}`); }} />
-        </label>
-        <div className="hd-seg" role="group" aria-label="Sort">
-          {SORTS.map((s) => <button key={s.id} aria-pressed={sort === s.id} onClick={() => setSort(s.id)}>{s.label}</button>)}
-        </div>
-        {nArchived ? <button className={`hd-btn ghost small pv-arch${archived ? ' on' : ''}`} aria-pressed={archived} onClick={() => setArchived(!archived)}><Archive aria-hidden className="hd-i" />{archived ? 'Hide archived' : `Archived (${nArchived})`}</button> : null}
-      </div>
+      {data.offline ? (
+        <p className="warnl"><CircleAlert aria-hidden /><span>{data.offline}</span></p>
+      ) : (
+        <>
+          <div className="pv-tools">
+            <label className="pv-search"><Search aria-hidden /><span className="hd-sr">Search projects</span>
+              <input type="search" value={q} placeholder="Search projects" onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) router.push(`/t/projects/${shown[0].id}`); }} />
+            </label>
+            <div className="hd-seg" role="group" aria-label="Sort">
+              {SORTS.map((s) => <button key={s.id} aria-pressed={sort === s.id} onClick={() => setSort(s.id)}>{s.label}</button>)}
+            </div>
+            {nArchived ? <button className={`hd-btn ghost small pv-arch${archived ? ' on' : ''}`} aria-pressed={archived} onClick={() => setArchived(!archived)}><Archive aria-hidden className="hd-i" />{archived ? 'Hide archived' : `Archived (${nArchived})`}</button> : null}
+          </div>
 
-      {shown.length ? (
-        <ul className="pv-grid" aria-label="Projects">
-          {shown.map((p) => <li key={p.id}><ProjectCard p={p} now={now} /></li>)}
-        </ul>
-      ) : <p className="hd-empty pv-none">{q ? `No projects match “${q}”.` : 'No projects yet.'}</p>}
+          {shown.length ? (
+            <ul className="pv-grid" aria-label="Projects">
+              {shown.map((p) => <li key={p.id}><ProjectCard p={p} now={now} /></li>)}
+            </ul>
+          ) : <p className="hd-empty pv-none">{q ? `No projects match “${q}”.` : 'No projects yet.'}</p>}
+        </>
+      )}
 
       {data.todos ? <TodoLists todos={data.todos} /> : null}
     </main>

@@ -13,7 +13,11 @@ const statusFile = join(dataDir, 'budget-sync-status.json');
 
 function password() {
   if (process.env.ACTUAL_SERVER_PASSWORD) return process.env.ACTUAL_SERVER_PASSWORD;
-  return execFileSync('security', ['find-generic-password', '-a', actual.keychainAccount, '-s', actual.keychainService, '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    return execFileSync('security', ['find-generic-password', '-a', actual.keychainAccount, '-s', actual.keychainService, '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    throw new Error(`Missing macOS keychain password (${actual.keychainService} / ${actual.keychainAccount}). Add it with: security add-generic-password -a "${actual.keychainAccount}" -s "${actual.keychainService}" -w`);
+  }
 }
 function writePrivate(path, value) {
   const tmp = path + '.tmp';

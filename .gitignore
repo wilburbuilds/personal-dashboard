@@ -81,3 +81,4 @@ UPDATE.md
 AGENT_HEADLINES_PROMPT.md
 docs/SOURCES.md
 .npmrc
+menubar/*.app/

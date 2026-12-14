@@ -143,7 +143,7 @@ export function Shell({ items, phoneTabs, theme, children }: { items: NavItem[];
             })}
           </nav>
           <div className="hd-rail-foot">
-            <span>Mac mini, tailnet only</span>
+            <span>Mac Studio, tailnet only</span>
             <button className="hd-linkish" onClick={() => setPalette(true)}><kbd>⌘K</kbd> to jump or search</button>
             <button className="hd-linkish" onClick={() => setHelp(true)}><kbd>?</kbd> shortcuts</button>
             <Link href="/t/settings" className={`hd-gear${onSettings ? ' on' : ''}`} aria-current={onSettings ? 'page' : undefined} prefetch>

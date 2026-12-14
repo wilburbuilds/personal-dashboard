@@ -2,13 +2,28 @@ import { Sun } from 'lucide-react';
 import type { TabPlugin } from '../types';
 import { ok } from '../types';
 import { getSettings } from '@/lib/settings.mjs';
+import { loadDashboardPayload, peekDashboardPayload, type DashboardPayload } from '@/lib/dashboard-loader';
 import TodayV2 from './today';
 
-export type TodayData = { lead: 'rules' | 'off'; headlines: number; trends: number; tickers: string[]; tickersShown: number; tickerOrder: 'holdings' | 'saved'; chartUrl: string };
+export type TodayData = {
+  lead: 'rules' | 'off';
+  headlines: number;
+  trends: number;
+  tickers: string[];
+  tickersShown: number;
+  tickerOrder: 'holdings' | 'saved';
+  chartUrl: string;
+  initial?: DashboardPayload | null;
+};
 
 const today: TabPlugin<TodayData> = {
   id: 'today', title: 'Today', icon: Sun, order: 1, status: 'live', refreshSeconds: 0,
-  load: async () => ok({ ...getSettings().today }),
+  load: async () => {
+    const warm = peekDashboardPayload() ?? null;
+    // Warm the SWR cache in the background on cold server start without blocking SSR.
+    if (!warm) loadDashboardPayload().catch(() => {});
+    return ok({ ...getSettings().today, initial: warm });
+  },
   View: TodayV2,
   settings: {
     description: 'Your day at a glance.',
