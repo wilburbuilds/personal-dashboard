@@ -1046,32 +1046,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusButton() {
         guard let btn = statusItem?.button else { return }
-        let symName = store.overallStatus == "down" ? "exclamationmark.triangle.fill" : "desktopcomputer"
-        let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
-            .applying(.init(paletteColors: [nsStatusColor(store.overallStatus), .labelColor]))
-        let img = NSImage(systemSymbolName: symName, accessibilityDescription: "Studio Monitor")?
-            .withSymbolConfiguration(cfg)
-        img?.isTemplate = false
-        btn.image = img
+        btn.image = nil
 
         let text = store.menuBarText
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         if text.isEmpty {
-            btn.attributedTitle = NSAttributedString(string: "")
-        } else {
-            let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-            let attr = NSMutableAttributedString(string: " ", attributes: [.font: font])
-            let segs = text.components(separatedBy: " | ")
-            for (i, seg) in segs.enumerated() {
-                if i > 0 {
-                    attr.append(NSAttributedString(string: " | ", attributes: [
-                        .font: NSFont.systemFont(ofSize: 11, weight: .regular),
-                        .foregroundColor: NSColor.tertiaryLabelColor,
-                    ]))
-                }
-                attr.append(NSAttributedString(string: seg, attributes: [.font: font]))
-            }
-            btn.attributedTitle = attr
+            btn.attributedTitle = NSAttributedString(string: "Studio", attributes: [.font: font])
+            return
         }
+        let attr = NSMutableAttributedString()
+        let segs = text.components(separatedBy: " | ")
+        for (i, seg) in segs.enumerated() {
+            if i > 0 {
+                attr.append(NSAttributedString(string: "   ", attributes: [
+                    .font: NSFont.systemFont(ofSize: 11, weight: .regular),
+                ]))
+            }
+            attr.append(NSAttributedString(string: seg, attributes: [.font: font]))
+        }
+        btn.attributedTitle = attr
     }
 
     @objc private func handleStatusClick(_ sender: NSStatusBarButton) {
